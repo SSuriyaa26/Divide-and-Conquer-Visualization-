@@ -1,0 +1,1724 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>D&C Visualizer</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600;700&family=Barlow+Condensed:wght@400;600;700;800&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* reset + vars */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --ink: #1a1a18;
+  --paper: #f5f0e8;
+  --paper2: #ede8dc;
+  --paper3: #e4dfd3;
+  --rule: #c8c0b0;
+  --rule2: #b0a898;
+  --red: #d63b2f;
+  --green: #2a7a4b;
+  --amber: #c47d0e;
+  --blue: #2056a0;
+  --ink2: #3d3d38;
+  --ink3: #6b6b62;
+}
+
+html, body { height: 100%; overflow: hidden; }
+
+body {
+  font-family: 'Barlow', sans-serif;
+  background: var(--paper);
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow: hidden;
+}
+
+/* header bar */
+header {
+  background: var(--ink);
+  color: var(--paper);
+  padding: 0 24px;
+  display: flex;
+  align-items: stretch;
+  height: 48px;
+  flex-shrink: 0;
+  border-bottom: 3px solid var(--red);
+}
+.hd-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-right: 20px;
+  border-right: 1px solid #444;
+}
+.hd-brand .sigil {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--red);
+  border: 1px solid var(--red);
+  padding: 2px 5px;
+}
+.hd-brand h1 {
+  font-family: 'Barlow Condensed', sans-serif;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.hd-brand h1 em { color: var(--red); font-style: normal; }
+.hd-algo-tabs {
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  padding-left: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.hd-algo-tabs::-webkit-scrollbar { display: none; }
+.atab {
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  font-family: 'Barlow Condensed', sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #888;
+  cursor: pointer;
+  border: none;
+  background: none;
+  border-bottom: 3px solid transparent;
+  white-space: nowrap;
+  transition: color 0.25s ease, border-color 0.25s ease, background 0.25s ease;
+  margin-bottom: -3px;
+  position: relative;
+}
+.atab:hover { color: #ccc; background: rgba(255,255,255,0.04); }
+.atab.active { color: var(--paper); border-bottom-color: var(--red); }
+.atab .cat {
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  color: #555;
+  margin-right: 5px;
+  text-transform: uppercase;
+}
+.atab.active .cat { color: #888; }
+
+/* layout */
+.body-wrap {
+  display: grid;
+  grid-template-columns: 270px 1fr;
+  flex: 1;
+  overflow: hidden;
+}
+
+/* sidebar */
+.left-panel {
+  border-right: 2px solid var(--rule);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--paper2);
+}
+.panel-head {
+  padding: 8px 12px 6px;
+  border-bottom: 1px solid var(--rule);
+  background: var(--paper3);
+  flex-shrink: 0;
+}
+.panel-head h2 {
+  font-family: 'Barlow Condensed', sans-serif;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink3);
+}
+.left-scroll {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 8px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  scrollbar-width: thin;
+}
+.left-scroll::-webkit-scrollbar { width: 3px; }
+.left-scroll::-webkit-scrollbar-track { background: transparent; }
+.left-scroll::-webkit-scrollbar-thumb { background: var(--rule2); border-radius: 2px; }
+
+/* fade children on algo switch */
+.left-scroll > * {
+  transition: opacity .3s ease, transform .3s ease;
+}
+.left-scroll.switching > * {
+  opacity: 0;
+  transform: translateY(6px);
+}
+
+/* data section */
+.data-section { display: flex; flex-direction: column; gap: 5px; }
+.field-label {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink3);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.field-label .lmark { width: 5px; height: 5px; background: var(--red); display: inline-block; }
+
+/* presets */
+.preset-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.preset-btn {
+  background: var(--paper); border: 1px solid var(--rule2); padding: 5px 6px;
+  cursor: pointer; font-family: 'IBM Plex Mono', monospace; font-size: 9px;
+  font-weight: 600; color: var(--ink2); text-align: left; transition: all 0.15s ease; line-height: 1.3;
+}
+.preset-btn:hover { background: var(--ink); color: var(--paper); border-color: var(--ink); transform: translateY(-1px); }
+.preset-btn .pname { display: block; font-weight: 700; }
+.preset-btn .pdesc { display: block; font-weight: 400; color: var(--ink3); font-size: 8px; margin-top: 1px; }
+.preset-btn:hover .pdesc { color: #aaa; }
+
+/* complexity card */
+.complexity-card { border: 1px solid var(--rule); background: var(--paper); }
+.cc-head { background: var(--ink); color: var(--paper); padding: 4px 8px; font-family: 'Barlow Condensed', sans-serif; font-size: 10px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
+.cc-body { padding: 5px 8px; display: flex; flex-direction: column; gap: 3px; }
+.cc-row { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+.cc-row .cc-label { font-size: 9px; font-family: 'IBM Plex Mono', monospace; color: var(--ink3); text-transform: uppercase; letter-spacing: 0.08em; white-space: nowrap; }
+.cc-row .cc-val { font-family: 'IBM Plex Mono', monospace; font-size: 10px; font-weight: 700; text-align: right; transition: color 0.3s ease; }
+.cc-val.rd { color: var(--red); } .cc-val.gn { color: var(--green); } .cc-val.am { color: var(--amber); } .cc-val.bl { color: var(--blue); }
+.cc-divider { height: 1px; background: var(--rule); margin: 1px 0; }
+.cc-recur { font-family: 'IBM Plex Mono', monospace; font-size: 10px; color: var(--blue); padding-top: 2px; word-break: break-all; transition: color 0.3s ease; }
+
+/* description */
+.algo-desc {
+  font-size: 11px; color: var(--ink2); line-height: 1.5; border-left: 3px solid var(--red); padding-left: 8px;
+  transition: opacity .3s ease;
+  max-height: 4.6em; overflow: hidden;
+}
+
+/* apply btn */
+.apply-btn {
+  width: 100%; background: var(--ink); color: var(--paper); border: none; padding: 8px;
+  font-family: 'Barlow Condensed', sans-serif; font-size: 13px; font-weight: 800;
+  letter-spacing: 0.12em; text-transform: uppercase; cursor: pointer;
+  transition: background 0.2s ease, transform 0.15s ease; display: flex; align-items: center; justify-content: center; gap: 8px;
+}
+.apply-btn:hover { background: var(--red); transform: translateY(-1px); }
+.apply-btn .arrow { font-size: 14px; }
+textarea, input[type=text] {
+  width: 100%;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--rule2);
+  border-radius: 0;
+  padding: 5px 8px;
+  resize: none;
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  line-height: 1.4;
+}
+textarea:focus, input[type=text]:focus {
+  border-color: var(--ink2);
+  box-shadow: 2px 2px 0 var(--rule);
+}
+textarea { min-height: 36px; max-height: 60px; }
+.hint {
+  font-size: 10px;
+  color: var(--ink3);
+  line-height: 1.3;
+}
+.hint code {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 9px;
+  background: var(--paper3);
+  padding: 1px 3px;
+  border: 1px solid var(--rule);
+}
+
+/* main viz area */
+.right-panel {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--paper);
+}
+
+/* canvas */
+.canvas-zone {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+}
+canvas#cv {
+  position: absolute;
+  top: 0; left: 0;
+  width: 100%; height: 100%;
+  transition: opacity 0.3s ease;
+}
+canvas#cv.fading { opacity: 0.15; }
+
+/* step bar below canvas */
+.step-bar {
+  border-top: 2px solid var(--rule);
+  padding: 6px 16px;
+  background: var(--paper2);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+  min-height: 44px;
+}
+.step-phase-tag {
+  font-family: 'Barlow Condensed', sans-serif;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 2px 7px;
+  border: 2px solid currentColor;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: color 0.3s ease;
+}
+.tag-divide { color: var(--red); }
+.tag-conquer { color: var(--green); }
+.tag-combine { color: var(--amber); }
+.tag-done { color: var(--blue); }
+.tag-start { color: var(--ink3); }
+.step-text {
+  font-size: 12px;
+  color: var(--ink2);
+  line-height: 1.3;
+  flex: 1;
+}
+
+/* playback controls */
+.ctrl-bar {
+  border-top: 1px solid var(--rule);
+  padding: 6px 16px;
+  background: var(--paper3);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.cbtn {
+  padding: 5px 12px;
+  border: 2px solid var(--ink);
+  background: var(--paper);
+  color: var(--ink);
+  font-family: 'Barlow Condensed', sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.cbtn:hover { background: var(--ink); color: var(--paper); }
+.cbtn.primary { background: var(--ink); color: var(--paper); }
+.cbtn.primary:hover { background: var(--red); border-color: var(--red); }
+.cbtn.danger { border-color: var(--red); color: var(--red); }
+.cbtn.danger:hover { background: var(--red); color: var(--paper); }
+.step-counter {
+  margin-left: auto;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 10px;
+  color: var(--ink3);
+}
+.speed-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 9px;
+  color: var(--ink3);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+input[type=range] {
+  width: 60px;
+  accent-color: var(--ink);
+  cursor: pointer;
+}
+
+/* toast notifications */
+.toast {
+  position: fixed;
+  bottom: 60px;
+  left: 50%;
+  transform: translateX(-50%) translateY(20px);
+  background: var(--red);
+  color: white;
+  padding: 6px 16px;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease, transform 0.25s ease;
+  z-index: 999;
+  border-radius: 2px;
+}
+.toast.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* legend overlay */
+.canvas-legend {
+  position: absolute;
+  bottom: 8px;
+  right: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  background: rgba(245,240,232,0.92);
+  border: 1px solid var(--rule);
+  padding: 5px 8px;
+  transition: opacity 0.3s ease;
+}
+.cl-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 8px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink3);
+}
+.cl-swatch { width: 8px; height: 8px; flex-shrink: 0; }
+
+/* input validation */
+.val-badge {
+  display: inline-block;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 9px;
+  padding: 1px 5px;
+  border: 1px solid;
+  border-radius: 2px;
+  transition: color 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+}
+.val-ok { color: var(--green); border-color: var(--green); background: rgba(42,122,75,0.07); }
+.val-err { color: var(--red); border-color: var(--red); background: rgba(214,59,47,0.07); }
+
+@keyframes pulse-border {
+  0%   { box-shadow: 0 0 0 0 rgba(214,59,47,0.7); }
+  60%  { box-shadow: 0 0 0 7px rgba(214,59,47,0); }
+  100% { box-shadow: 0 0 0 0 rgba(214,59,47,0); }
+}
+.cbtn.pulse {
+  animation: pulse-border 0.7s ease-out 0s 3;
+  border-color: var(--red) !important;
+  color: var(--red) !important;
+  background: rgba(214,59,47,0.08) !important;
+}
+
+@media (max-width: 900px) {
+  .body-wrap { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+  .left-panel { border-right: none; border-bottom: 2px solid var(--rule); max-height: 40vh; }
+}
+</style>
+</head>
+<body>
+
+
+<header>
+  <div class="hd-brand">
+    <span class="sigil">D&amp;C</span>
+    <h1>Divide &amp; <em>Conquer</em></h1>
+  </div>
+  <div class="hd-algo-tabs" id="algoTabs">
+    <button class="atab active" data-algo="merge" onclick="selectAlgo('merge')"><span class="cat">Sort</span>Merge</button>
+    <button class="atab" data-algo="quick" onclick="selectAlgo('quick')"><span class="cat">Sort</span>Quick</button>
+    <button class="atab" data-algo="matrix" onclick="selectAlgo('matrix')"><span class="cat">Matrix</span>Multiply</button>
+    <button class="atab" data-algo="strassen" onclick="selectAlgo('strassen')"><span class="cat">Matrix</span>Strassen</button>
+    <button class="atab" data-algo="minmax" onclick="selectAlgo('minmax')"><span class="cat">Search</span>Min/Max</button>
+    <button class="atab" data-algo="subarray" onclick="selectAlgo('subarray')"><span class="cat">Search</span>Subarray</button>
+    <button class="atab" data-algo="closest" onclick="selectAlgo('closest')"><span class="cat">Geo</span>Closest Pair</button>
+    <button class="atab" data-algo="convex" onclick="selectAlgo('convex')"><span class="cat">Geo</span>Convex Hull</button>
+  </div>
+</header>
+
+
+<div class="body-wrap">
+
+
+  <div class="left-panel">
+    <div class="panel-head">
+      <h2>Input &amp; Configuration</h2>
+    </div>
+    <div class="left-scroll">
+
+
+      <div class="data-section" id="inputSection">
+        <div class="field-label"><span class="lmark"></span>Custom Input</div>
+        <div id="customInputWrap" style="display:flex;flex-direction:column;gap:6px;">
+          <textarea id="customInput" placeholder="e.g. 38, 27, 43, 3, 9, 82, 10" spellcheck="false"></textarea>
+          <div class="hint" id="inputHint">
+            Enter comma-separated numbers. <code>Ctrl+Enter</code> to run.
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span class="field-label" style="margin:0">Valid:</span>
+            <span class="val-badge val-ok" id="valBadge">—</span>
+          </div>
+        </div>
+
+      </div>
+
+
+      <div class="data-section">
+        <div class="field-label"><span class="lmark"></span>Presets</div>
+        <div class="preset-grid" id="presetGrid"></div>
+      </div>
+
+      <div style="height:1px;background:var(--rule)"></div>
+
+
+      <div class="complexity-card">
+        <div class="cc-head">Time Complexity</div>
+        <div class="cc-body">
+          <div class="cc-row"><span class="cc-label">Divide</span><span class="cc-val rd" id="cD">—</span></div>
+          <div class="cc-row"><span class="cc-label">Conquer</span><span class="cc-val gn" id="cQ">—</span></div>
+          <div class="cc-row"><span class="cc-label">Combine</span><span class="cc-val am" id="cC">—</span></div>
+          <div class="cc-divider"></div>
+          <div class="cc-row"><span class="cc-label">Total</span><span class="cc-val bl" id="cT">—</span></div>
+          <div class="cc-recur" id="cR">—</div>
+        </div>
+      </div>
+
+
+      <div class="algo-desc" id="algoDesc">Select an algorithm and input data.</div>
+
+    </div>
+  </div>
+
+  <!-- viz area -->
+  <div class="right-panel">
+    <div class="canvas-zone">
+      <canvas id="cv"></canvas>
+      <div class="canvas-legend" id="canvasLegend"></div>
+    </div>
+
+    <div class="step-bar">
+      <span class="step-phase-tag tag-start" id="phaseTag">READY</span>
+      <span class="step-text" id="stepText">Pick a preset or type custom data — it runs automatically</span>
+    </div>
+
+    <div class="ctrl-bar">
+      <button class="cbtn primary" id="playBtn" onclick="playPause()">&#9654; Play</button>
+      <button class="cbtn" onclick="stepFwd()">&#9197; Step</button>
+      <button class="cbtn" onclick="stepBack()">&#9194; Back</button>
+      <button class="cbtn" onclick="resetViz()">&#8635; Reset</button>
+      <div class="speed-row">
+        <span>Speed</span>
+        <input type="range" id="spd" min="1" max="5" value="3">
+        <span id="spdLbl">3×</span>
+      </div>
+      <span class="step-counter" id="sCtr">— / —</span>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// algo configs & presets
+const META = {
+  merge: {
+    name: 'Merge Sort', d:'O(1)', q:'2T(n/2)', c:'O(n)', t:'O(n log n)', r:'T(n) = 2T(n/2) + O(n)',
+    desc: 'Recursively splits the array into halves until single elements, then merges them in sorted order. Stable sort, guaranteed O(n log n).',
+    inputType: 'array',
+    legend: [['#d63b2f','Splitting (Divide)'],['#2a7a4b','Sorted region (Conquer)'],['#c47d0e','Merging (Combine)']],
+    presets: [
+      {name:'Classic',desc:'8 elements',data:'38, 27, 43, 3, 9, 82, 10, 1'},
+      {name:'Reversed',desc:'Already desc',data:'20, 18, 15, 12, 9, 6, 3, 1'},
+      {name:'Nearly sorted',desc:'Almost there',data:'2, 3, 1, 5, 4, 7, 6, 8'},
+      {name:'Duplicates',desc:'Repeated vals',data:'5, 2, 5, 3, 2, 8, 3, 5'},
+      {name:'Large',desc:'12 elements',data:'64, 34, 25, 12, 22, 11, 90, 44, 7, 55, 31, 18'},
+      {name:'Random',desc:'Auto-generate',data:'__random__'},
+    ]
+  },
+  quick: {
+    name: 'Quick Sort', d:'O(n)', q:'T(k)+T(n-k-1)', c:'O(1)', t:'O(n log n) avg', r:'T(n) = T(k) + T(n-k-1) + O(n)',
+    desc: 'Picks a pivot (last element), partitions the array so elements ≤ pivot come before it, then recurses. In-place with O(log n) stack space.',
+    inputType: 'array',
+    legend: [['#c47d0e','Pivot'],['#d63b2f','Left partition'],['#2a7a4b','Right partition'],['#2056a0','Sorted']],
+    presets: [
+      {name:'Classic',desc:'8 elements',data:'10, 80, 30, 90, 40, 50, 70, 20'},
+      {name:'Worst case',desc:'Already sorted',data:'1, 2, 3, 4, 5, 6, 7, 8'},
+      {name:'Best pivot',desc:'Balanced splits',data:'5, 3, 7, 1, 9, 4, 8, 2'},
+      {name:'Duplicates',desc:'Same pivot risk',data:'3, 3, 3, 1, 5, 3, 2, 4'},
+      {name:'Large',desc:'12 elements',data:'42, 17, 93, 5, 61, 38, 74, 29, 80, 12, 56, 45'},
+      {name:'Random',desc:'Auto-generate',data:'__random__'},
+    ]
+  },
+  matrix: {
+    name: 'Matrix Multiply', d:'O(1)', q:'8T(n/2)', c:'O(n²)', t:'O(n³)', r:'T(n) = 8T(n/2) + O(n²)',
+    desc: 'Divides each matrix into four n/2 × n/2 sub-matrices, performs 8 recursive multiplications and 4 additions. No improvement over naive O(n³).',
+    inputType: 'matrix',
+    legend: [['#d63b2f','A cell active'],['#2a7a4b','B cell active'],['#c47d0e','C result']],
+    presets: [
+      {name:'2×2 Simple',desc:'small integers',data:'mat:[[1,2],[3,4]]:[[5,6],[7,8]]'},
+      {name:'2×2 Identity×A',desc:'A×I=A',data:'mat:[[3,7],[2,5]]:[[1,0],[0,1]]'},
+      {name:'3×3 Classic',desc:'3x3 example',data:'mat:[[1,2,3],[4,5,6],[7,8,9]]:[[9,8,7],[6,5,4],[3,2,1]]'},
+      {name:'Random 2×2',desc:'Auto-generate',data:'__rmat2__'},
+      {name:'Random 3×3',desc:'Auto-generate',data:'__rmat3__'},
+    ]
+  },
+  strassen: {
+    name: "Strassen's", d:'O(1)', q:'7T(n/2)', c:'O(n²)', t:'O(n^2.807)', r:'T(n) = 7T(n/2) + O(n²)',
+    desc: "Reduces matrix multiplication from 8 to 7 recursive multiplications using algebraic identities (M1–M7). Saves one multiply per recursion level → O(n^2.807).",
+    inputType: 'matrix2',
+    legend: [['#d63b2f','Input A'],['#2a7a4b','Input B'],['#2056a0','M active'],['#c47d0e','Result C']],
+    presets: [
+      {name:'Simple',desc:'small vals',data:'mat:[[1,2],[3,4]]:[[5,6],[7,8]]'},
+      {name:'Powers of 2',desc:'nice numbers',data:'mat:[[2,4],[1,3]]:[[6,2],[4,8]]'},
+      {name:'Negatives',desc:'mixed signs',data:'mat:[[3,-1],[2,4]]:[[1,2],[-3,5]]'},
+      {name:'Large vals',desc:'bigger nums',data:'mat:[[9,7],[5,6]]:[[8,4],[3,2]]'},
+      {name:'Random',desc:'Auto-generate',data:'__rmat2__'},
+    ]
+  },
+  minmax: {
+    name: 'Min & Max', d:'O(1)', q:'2T(n/2)', c:'O(1)', t:'O(n)', r:'T(n) = 2T(n/2) + O(1)',
+    desc: "Finds both minimum and maximum using only ⌈3n/2⌉ − 2 comparisons — better than 2n−2 if done separately. Splits array in half, recursively finds min/max of each.",
+    inputType: 'array',
+    legend: [['#2a7a4b','Minimum'],['#d63b2f','Maximum'],['#c47d0e','Comparing'],['#2056a0','Active range']],
+    presets: [
+      {name:'Classic',desc:'8 elements',data:'3, 5, 1, 8, 2, 9, 4, 6'},
+      {name:'Sorted asc',desc:'min at start',data:'1, 3, 5, 7, 9, 11, 13, 15'},
+      {name:'Sorted desc',desc:'max at start',data:'20, 18, 14, 12, 8, 5, 3, 1'},
+      {name:'All same',desc:'edge case',data:'7, 7, 7, 7, 7, 7, 7, 7'},
+      {name:'Two elements',desc:'base case',data:'42, 17'},
+      {name:'Random',desc:'Auto-generate',data:'__random__'},
+    ]
+  },
+  subarray: {
+    name: 'Max Subarray', d:'O(1)', q:'2T(n/2)', c:'O(n)', t:'O(n log n)', r:'T(n) = 2T(n/2) + O(n)',
+    desc: "D&C finds the maximum sum subarray: max of left half, right half, or the crossing subarray (extending from midpoint). Achieves O(n log n) — Kadane's linear is faster but D&C illustrates the paradigm.",
+    inputType: 'array',
+    legend: [['#c47d0e','Max subarray'],['#d63b2f','Crossing'],['#2056a0','Midpoint']],
+    presets: [
+      {name:'Classic',desc:'CLRS example',data:'-2, 1, -3, 4, -1, 2, 1, -5, 4'},
+      {name:'All positive',desc:'entire array',data:'1, 3, 5, 7, 9, 2, 4, 6'},
+      {name:'All negative',desc:'least bad',data:'-8, -3, -6, -2, -5, -4, -7, -1'},
+      {name:'Mixed',desc:'clear subarray',data:'2, -5, 4, 7, -2, 3, -8, 6'},
+      {name:'Large swing',desc:'big contrast',data:'-10, 20, -5, 15, -3, 8, -12, 25'},
+      {name:'Random',desc:'Auto-generate',data:'__rsubarray__'},
+    ]
+  },
+  closest: {
+    name: 'Closest Pair', d:'O(1)', q:'2T(n/2)', c:'O(n)', t:'O(n log n)', r:'T(n) = 2T(n/2) + O(n)',
+    desc: "Sorts points by X, splits at median, recursively finds closest pair in each half. Then checks a strip of width 2δ around the dividing line for a potentially closer cross-boundary pair.",
+    inputType: 'points',
+    legend: [['#2056a0','Points'],['#d63b2f','Divide line / Strip'],['#2a7a4b','Closest pair']],
+    presets: [
+      {name:'8 pts',desc:'spread out',data:'pts:0.1,0.5;0.3,0.8;0.5,0.2;0.6,0.7;0.75,0.4;0.85,0.6;0.9,0.3;0.4,0.5'},
+      {name:'Cluster',desc:'tight group',data:'pts:0.3,0.3;0.31,0.32;0.5,0.5;0.52,0.53;0.7,0.7;0.72,0.68;0.2,0.8;0.8,0.2'},
+      {name:'Grid',desc:'regular spacing',data:'pts:0.2,0.2;0.2,0.5;0.2,0.8;0.5,0.2;0.5,0.5;0.5,0.8;0.8,0.2;0.8,0.5'},
+      {name:'Line',desc:'collinear pts',data:'pts:0.1,0.5;0.25,0.5;0.4,0.5;0.55,0.5;0.7,0.5;0.85,0.5'},
+      {name:'Random',desc:'Auto-generate',data:'__rpoints__'},
+    ]
+  },
+  convex: {
+    name: 'Convex Hull', d:'O(n)', q:'2T(n/2)', c:'O(1)', t:'O(n log n)', r:'T(n) = 2T(n/2) + O(n)',
+    desc: "QuickHull: find leftmost and rightmost points, split by connecting line, recurse on outer points finding the farthest point each time. Avg O(n log n), worst O(n²).",
+    inputType: 'points',
+    legend: [['#2056a0','Points'],['#d63b2f','Divide line'],['#c47d0e','Farthest pt'],['#2a7a4b','Hull edge']],
+    presets: [
+      {name:'10 pts',desc:'general pos',data:'pts:0.15,0.5;0.3,0.8;0.45,0.2;0.5,0.9;0.6,0.15;0.7,0.75;0.85,0.4;0.4,0.5;0.55,0.55;0.25,0.35'},
+      {name:'Square',desc:'4 corners+pts',data:'pts:0.1,0.1;0.9,0.1;0.9,0.9;0.1,0.9;0.5,0.5;0.3,0.6;0.7,0.3;0.4,0.4'},
+      {name:'Circle',desc:'ring of pts',data:'pts:0.5,0.1;0.79,0.2;0.95,0.5;0.79,0.8;0.5,0.95;0.21,0.8;0.05,0.5;0.21,0.2;0.5,0.5;0.4,0.4'},
+      {name:'Triangle',desc:'triangle hull',data:'pts:0.5,0.1;0.1,0.9;0.9,0.9;0.5,0.5;0.4,0.7;0.6,0.7;0.5,0.3;0.3,0.8'},
+      {name:'Random',desc:'Auto-generate',data:'__rpoints__'},
+    ]
+  }
+};
+
+// --- state ---
+let algo = 'merge';
+let steps = [], cur = 0, playing = false, tmr = null;
+let currentData = null; // parsed data
+
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+
+// init
+window.addEventListener('load', () => {
+  resizeCanvas();
+  selectAlgo('merge');
+  document.getElementById('customInput').addEventListener('input', validateInput);
+  document.getElementById('customInput').addEventListener('keydown', e => { if (e.key === 'Enter' && e.ctrlKey) applyAndRun(); });
+  document.getElementById('spd').addEventListener('input', function() { document.getElementById('spdLbl').textContent = this.value + '×'; });
+  drawPlaceholder();
+});
+window.addEventListener('resize', () => { resizeCanvas(); draw(); });
+
+function resizeCanvas() {
+  const z = cv.parentElement;
+  cv.width = z.clientWidth;
+  cv.height = z.clientHeight;
+}
+
+// switching between algorithms
+function selectAlgo(name) {
+  algo = name;
+  steps = []; cur = 0; playing = false; clearTimeout(tmr);
+  document.getElementById('playBtn').innerHTML = '&#9654; Play';
+  document.querySelectorAll('.atab').forEach(b => b.classList.toggle('active', b.dataset.algo === name));
+
+  // quick fade-out before swapping content
+  const leftScroll = document.querySelector('.left-scroll');
+  const canvas = document.getElementById('cv');
+  leftScroll.classList.add('switching');
+  canvas.classList.add('fading');
+
+  // swap content after fade completes, then bring it back
+  setTimeout(() => {
+    const m = META[name];
+    document.getElementById('cD').textContent = m.d;
+    document.getElementById('cQ').textContent = m.q;
+    document.getElementById('cC').textContent = m.c;
+    document.getElementById('cT').textContent = m.t;
+    document.getElementById('cR').textContent = m.r;
+    document.getElementById('algoDesc').textContent = m.desc;
+    buildPresets(name);
+    updateInputHint(name);
+    setLegend(m.legend);
+    validateInput();
+    drawPlaceholder();
+    updateStepUI();
+
+
+    requestAnimationFrame(() => {
+      leftScroll.classList.remove('switching');
+      canvas.classList.remove('fading');
+    });
+  }, 180);
+}
+
+function buildPresets(name) {
+  const grid = document.getElementById('presetGrid');
+  grid.innerHTML = '';
+  META[name].presets.forEach(p => {
+    const btn = document.createElement('button');
+    btn.className = 'preset-btn';
+    btn.innerHTML = `<span class="pname">${p.name}</span><span class="pdesc">${p.desc}</span>`;
+    btn.onclick = () => { loadPreset(p.data); applyAndRun(); };
+    grid.appendChild(btn);
+  });
+}
+
+function updateInputHint(name) {
+  const hint = document.getElementById('inputHint');
+  const hints = {
+    array: 'Enter comma-separated numbers. Example: <code>38, 27, 43, 3</code>',
+    matrix: '2×2 or 3×3 matrix rows, semicolon between rows. Example: <code>1,2;3,4</code> × <code>5,6;7,8</code>',
+    matrix2: 'Two 2×2 matrices (rows sep by ;). A: <code>1,2;3,4</code>  B: <code>5,6;7,8</code>',
+    points: 'x,y pairs separated by semicolons. Example: <code>0.1,0.5; 0.3,0.8; 0.6,0.4</code>',
+  };
+  const t = META[name].inputType;
+  if (hint) hint.innerHTML = hints[t] || hints['array'];
+  const customWrap = document.getElementById('customInputWrap');
+  if (customWrap) customWrap.style.display = (t === 'matrix' || t === 'matrix2') ? 'none' : 'flex';
+  const mat2 = document.getElementById('matBInput');
+  if (mat2) mat2.style.display = (t === 'matrix' || t === 'matrix2') ? 'flex' : 'none';
+  if ((t === 'matrix' || t === 'matrix2') && !document.getElementById('matBInput')) {
+    const ds = document.getElementById('inputSection');
+    const wrap = document.createElement('div');
+    wrap.id = 'matBInput';
+    wrap.style.cssText = 'display:flex;flex-direction:column;gap:6px;';
+    wrap.innerHTML = `
+      <div class="field-label"><span class="lmark" style="background:var(--red)"></span>Matrix A (rows sep by ;)</div>
+      <textarea id="matA" placeholder="1,2;3,4" spellcheck="false" style="min-height:50px"></textarea>
+      <div class="field-label"><span class="lmark" style="background:var(--green)"></span>Matrix B (rows sep by ;)</div>
+      <textarea id="matB" placeholder="5,6;7,8" spellcheck="false" style="min-height:50px"></textarea>
+      <div style="display:flex;align-items:center;gap:8px;margin-top:2px;">
+        <span class="field-label" style="margin:0">Valid:</span>
+        <span class="val-badge" id="matValBadge">—</span>
+      </div>`;
+    ds.appendChild(wrap);
+    wrap.querySelectorAll('textarea').forEach(el => el.addEventListener('input', validateInput));
+  }
+}
+
+// preset loading
+function loadPreset(data) {
+  const t = META[algo].inputType;
+  if (data === '__random__') {
+    document.getElementById('customInput').value = Array.from({length:10}, () => Math.floor(Math.random()*90+5)).join(', ');
+  } else if (data === '__rsubarray__') {
+    document.getElementById('customInput').value = Array.from({length:10}, () => Math.floor(Math.random()*40)-15).join(', ');
+  } else if (data === '__rpoints__') {
+    const pts = Array.from({length:10}, () => `${(Math.random()*0.8+0.1).toFixed(2)},${(Math.random()*0.75+0.1).toFixed(2)}`).join('; ');
+    document.getElementById('customInput').value = pts;
+  } else if (data === '__rmat2__') {
+    const randMat = () => Array.from({length:2}, () => Array.from({length:2}, () => Math.floor(Math.random()*8+1)));
+    const A = randMat(), B = randMat();
+    const fmtMat = m => m.map(r => r.join(',')).join(';');
+    const mA = document.getElementById('matA'), mB = document.getElementById('matB');
+    if (mA && mB) { mA.value = fmtMat(A); mB.value = fmtMat(B); }
+    else document.getElementById('customInput').value = fmtMat(A);
+  } else if (data === '__rmat3__') {
+    const randMat = () => Array.from({length:3}, () => Array.from({length:3}, () => Math.floor(Math.random()*6+1)));
+    const A = randMat(), B = randMat();
+    const fmtMat = m => m.map(r => r.join(',')).join(';');
+    const mA = document.getElementById('matA'), mB = document.getElementById('matB');
+    if (mA && mB) { mA.value = fmtMat(A); mB.value = fmtMat(B); }
+  } else if (data.startsWith('mat:') && (t === 'matrix' || t === 'matrix2')) {
+    // Parse [[a,b],[c,d]] notation into "a,b;c,d" format for the textareas
+    const parts = data.slice(4).split(':');
+    const mA = document.getElementById('matA'), mB = document.getElementById('matB');
+    if (mA && mB) {
+      const toSemicolon = s => {
+        // Extract rows from [[r0],[r1],...] → "r0;r1;..."
+        const rows = [];
+        const rowRe = /\[([^\[\]]+)\]/g;
+        let m;
+        while ((m = rowRe.exec(s)) !== null) rows.push(m[1].trim());
+        return rows.length ? rows.join(';') : s.replace(/\[|\]/g, '');
+      };
+      mA.value = toSemicolon(parts[0]);
+      mB.value = toSemicolon(parts[1]);
+    }
+  } else if (data.startsWith('pts:')) {
+    document.getElementById('customInput').value = data.slice(4).replace(/;/g, '; ');
+  } else {
+    document.getElementById('customInput').value = data;
+  }
+  validateInput();
+}
+
+// input validation + parsing
+function validateInput() {
+  const badge = document.getElementById('valBadge');
+  const matBadge = document.getElementById('matValBadge');
+  try {
+    const d = parseInput();
+    if (!d) {
+      if (badge) { badge.textContent = '—'; badge.className = 'val-badge'; }
+      if (matBadge) { matBadge.textContent = '—'; matBadge.className = 'val-badge'; }
+      return;
+    }
+    if (badge) { badge.textContent = '✓ OK'; badge.className = 'val-badge val-ok'; }
+    if (matBadge) { matBadge.textContent = '✓ OK'; matBadge.className = 'val-badge val-ok'; }
+  } catch(e) {
+    if (badge) { badge.textContent = '✗ ' + e.message; badge.className = 'val-badge val-err'; }
+    if (matBadge) { matBadge.textContent = '✗ ' + e.message; matBadge.className = 'val-badge val-err'; }
+  }
+}
+
+function parseInput() {
+  const t = META[algo].inputType;
+  const raw = document.getElementById('customInput').value.trim();
+
+  if (t === 'array') {
+    if (!raw) return null;
+    const nums = raw.split(',').map(s => {
+      const n = parseFloat(s.trim());
+      if (isNaN(n)) throw new Error('not a number: "' + s.trim() + '"');
+      return n;
+    });
+    if (nums.length < 2) throw new Error('need ≥2 values');
+    if (nums.length > 24) throw new Error('max 24 values');
+    return {type:'array', arr: nums};
+  }
+
+  if (t === 'matrix' || t === 'matrix2') {
+    const elA = document.getElementById('matA');
+    const elB = document.getElementById('matB');
+    // Only read from the dedicated matrix fields — never from customInput for matrix algos
+    const rawA = elA ? elA.value.trim() : '';
+    const rawB = elB ? elB.value.trim() : '';
+    if (!rawA || !rawB) return null; // silently empty — not an error yet
+
+    const parseM = (s, name) => {
+      const rows = s.split(';').map(row =>
+        row.split(',').map(x => {
+          const n = parseFloat(x.trim());
+          if (isNaN(n)) throw new Error(`${name}: "${x.trim()}" is not a number`);
+          return n;
+        })
+      );
+      if (rows.length === 0 || rows[0].length === 0) throw new Error(`${name}: empty matrix`);
+      const len = rows[0].length;
+      rows.forEach((r, ri) => {
+        if (r.length !== len) throw new Error(`${name}: row ${ri+1} has ${r.length} values, expected ${len}`);
+      });
+      if (rows.length !== len) throw new Error(`${name}: must be square — got ${rows.length} rows × ${len} cols`);
+      return rows;
+    };
+
+    const A = parseM(rawA, 'A');
+    const B = parseM(rawB, 'B');
+    if (A.length !== B.length) throw new Error(`Size mismatch: A is ${A.length}×${A.length}, B is ${B.length}×${B.length}`);
+    if (t === 'matrix2' && A.length !== 2) throw new Error('Strassen requires 2×2 matrices');
+    return {type:'matrix', A, B};
+  }
+
+  if (t === 'points') {
+    if (!raw) return null;
+    const pts = raw.split(';').map((s, i) => {
+      const parts = s.trim().split(',');
+      if (parts.length !== 2) throw new Error(`point ${i+1}: expected x,y — got "${s.trim()}"`);
+      const x = parseFloat(parts[0]), y = parseFloat(parts[1]);
+      if (isNaN(x) || isNaN(y)) throw new Error(`point ${i+1}: invalid coords`);
+      return {x: Math.min(Math.max(x, 0.01), 0.99), y: Math.min(Math.max(y, 0.01), 0.99)};
+    });
+    if (pts.length < 3) throw new Error('need ≥3 points');
+    if (pts.length > 20) throw new Error('max 20 points');
+    return {type:'points', pts};
+  }
+  return null;
+}
+
+// run the visualization
+function applyAndRun() {
+  try {
+    const d = parseInput();
+    if (!d) return;
+    currentData = d;
+    steps = []; cur = 0;
+    stopPlay();
+    generateSteps(d);
+    updateStepUI();
+    draw();
+    playing = true;
+    document.getElementById('playBtn').innerHTML = '&#9646;&#9646; Pause';
+    tick();
+  } catch(e) {
+    showToast(e.message);
+  }
+}
+
+function generateSteps(d) {
+  const fns = {merge:genMerge, quick:genQuick, matrix:genMatrix, strassen:genStrassen, minmax:genMinMax, subarray:genSubarray, closest:genClosest, convex:genConvex};
+  fns[algo](d);
+}
+
+// step generation for each algo
+function push(s) { steps.push(s); }
+function mktext(phase, msg) {
+  const labels = {divide:'DIVIDE', conquer:'CONQUER', combine:'COMBINE', done:'DONE', start:'START'};
+  return {phase, label: labels[phase]||phase.toUpperCase(), msg};
+}
+
+// merge sort steps
+function genMerge(d) {
+  const arr = [...d.arr];
+  const n = arr.length;
+  push({arr:[...arr], hl:[], phase:'start', mergeView:null,
+    msg:`Array of ${n} elements. Merge Sort: divide into halves, sort each half, merge.`});
+
+  function ms(a, l, r) {
+    if (l >= r) {
+      push({arr:[...a], hl:[l], sortedRanges:[], phase:'conquer', mergeView:null,
+        msg:`Base case at index ${l}: single element [${a[l]}] — trivially sorted.`});
+      return;
+    }
+    const m = ~~((l+r)/2);
+    push({arr:[...a], hl:[], split:m, sR:[l,r], phase:'divide', mergeView:null,
+      msg:`DIVIDE [${l}..${r}]: split at midpoint ${m} → left [${l}..${m}] (${m-l+1} items), right [${m+1}..${r}] (${r-m} items).`});
+    ms(a, l, m);
+    ms(a, m+1, r);
+
+    // Merge with detailed per-comparison steps
+    const L = a.slice(l, m+1);
+    const R = a.slice(m+1, r+1);
+    let i=0, j=0, k=l;
+
+    push({arr:[...a], hl:[], mR:[l,r], phase:'combine', mergeView:{l,m,r, L:[...L], R:[...R], i:0, j:0, placed:[], phase:'start'},
+      msg:`START MERGE of [${l}..${m}] and [${m+1}..${r}]. Left=[${L.join(', ')}], Right=[${R.join(', ')}].`});
+
+    while(i<L.length && j<R.length) {
+      const pick = L[i] <= R[j] ? 'L' : 'R';
+      const winner = pick==='L' ? L[i] : R[j];
+      push({arr:[...a], hl:[l+i, m+1+j], mR:[l,r], phase:'combine',
+        mergeView:{l,m,r, L:[...L], R:[...R], i, j, placed:a.slice(l,k), cmpL:i, cmpR:j, winner:pick},
+        msg:`MERGE: compare L[${i}]=${L[i]} vs R[${j}]=${R[j]} → pick ${winner} from ${pick==='L'?'left':'right'}.`});
+      if(pick==='L') a[k++]=L[i++]; else a[k++]=R[j++];
+    }
+    while(i<L.length) a[k++]=L[i++];
+    while(j<R.length) a[k++]=R[j++];
+
+    push({arr:[...a], hl:[], mR:[l,r], merged:[l,r], phase:'combine',
+      mergeView:{l,m,r, L:[...L], R:[...R], i:L.length, j:R.length, placed:a.slice(l,r+1), done:true},
+      msg:`MERGED [${l}..${r}] → [${a.slice(l,r+1).join(', ')}].`});
+  }
+
+  const w = [...arr];
+  ms(w, 0, n-1);
+  push({arr:[...w], hl:[], done:true, mergeView:null, phase:'done',
+    msg:`Sorted! [${w.join(', ')}]. T(n)=2T(n/2)+O(n) → O(n log n).`});
+}
+
+// quick sort
+function genQuick(d) {
+  const arr = [...d.arr];
+  push({arr:[...arr], hl:[], phase:'start', msg:`Array of ${arr.length} elements. Quick Sort partitions in-place around a pivot.`});
+  function qs(a, l, r) {
+    if (l >= r) return;
+    const pv = a[r];
+    push({arr:[...a], pivotIdx:r, pR:[l,r], hl:[], phase:'divide', msg:`Select pivot = ${pv} (index ${r}). Partitioning [${l}..${r}].`});
+    let i = l-1;
+    for (let j=l; j<r; j++) {
+      push({arr:[...a], pivotIdx:r, pR:[l,r], hl:[j], phase:'conquer', msg:`Compare a[${j}]=${a[j]} ≤ pivot=${pv}? ${a[j]<=pv?'Yes — move to left.':'No — stays right.'}`});
+      if (a[j]<=pv) {
+        i++;
+        if (i!==j) { [a[i],a[j]]=[a[j],a[i]]; push({arr:[...a], pivotIdx:r, pR:[l,r], hl:[i,j], phase:'conquer', msg:`Swap a[${i}]=${a[i]} ↔ a[${j}]=${a[j]}.`}); }
+      }
+    }
+    [a[i+1],a[r]]=[a[r],a[i+1]];
+    push({arr:[...a], pivotIdx:i+1, pR:[l,r], hl:[i+1], phase:'combine', msg:`Pivot ${pv} placed at final position ${i+1}. Left [${l}..${i}] ≤ ${pv} ≤ right [${i+2}..${r}].`});
+    qs(a, l, i); qs(a, i+2, r);
+  }
+  const w=[...arr]; qs(w,0,arr.length-1);
+  push({arr:[...w], hl:[], done:true, phase:'done', msg:`Sorted! [ ${w.join(', ')} ]. Average O(n log n); worst case O(n²) with bad pivots.`});
+}
+
+// naive matrix multiply
+function genMatrix(d) {
+  const {A,B} = d, n=A.length, C=Array.from({length:n},()=>Array(n).fill(0));
+  push({A,B,C:C.map(r=>[...r]),phase:'start',msg:`Multiply ${n}×${n} matrices using D&C. Splits into four ${~~(n/2)}×${~~(n/2)} quadrants per level.`});
+  if(n>2) push({A,B,C:C.map(r=>[...r]),showQ:true,phase:'divide',msg:`Divide A and B each into four sub-matrices (quadrants). Creates 8 recursive multiplications.`});
+  for(let i=0;i<n;i++) for(let j=0;j<n;j++) {
+    let s=0;
+    for(let k=0;k<n;k++) {
+      s+=A[i][k]*B[k][j];
+      push({A,B,C:C.map(r=>[...r]),hlA:[i,k],hlB:[k,j],hlC:[i,j],phase:'conquer',msg:`C[${i}][${j}] += A[${i}][${k}]×B[${k}][${j}] = ${A[i][k]}×${B[k][j]} = ${A[i][k]*B[k][j]}. Running total: ${s}.`});
+    }
+    C[i][j]=s;
+    push({A,B,C:C.map(r=>[...r]),hlC:[i,j],doneCell:[i,j],phase:'combine',msg:`C[${i}][${j}] = ${s} finalized.`});
+  }
+  push({A,B,C:C.map(r=>[...r]),done:true,phase:'done',msg:`Product complete. T(n)=8T(n/2)+O(n²) = O(n³).`});
+}
+
+// strassen's method
+function genStrassen(d) {
+  const {A,B}=d;
+  push({A,B,phase:'start',activeM:-1,msg:`Strassen: multiply 2×2 matrices using only 7 multiplications instead of 8.`});
+  push({A,B,phase:'divide',activeM:-1,msg:`Extract: a=${A[0][0]}, b=${A[0][1]}, c=${A[1][0]}, d=${A[1][1]}, e=${B[0][0]}, f=${B[0][1]}, g=${B[1][0]}, h=${B[1][1]}.`});
+  const [a,b,c,d_]=[A[0][0],A[0][1],A[1][0],A[1][1]],[e,f,g,h]=[B[0][0],B[0][1],B[1][0],B[1][1]];
+  const Ms=[
+    {f:`(${a}+${d_})(${e}+${h})`,v:(a+d_)*(e+h),desc:'M1 = (a+d)(e+h)'},
+    {f:`(${c}+${d_})·${e}`,v:(c+d_)*e,desc:'M2 = (c+d)·e'},
+    {f:`${a}·(${f}−${h})`,v:a*(f-h),desc:'M3 = a·(f−h)'},
+    {f:`${d_}·(${g}−${e})`,v:d_*(g-e),desc:'M4 = d·(g−e)'},
+    {f:`(${a}+${b})·${h}`,v:(a+b)*h,desc:'M5 = (a+b)·h'},
+    {f:`(${c}−${a})(${e}+${f})`,v:(c-a)*(e+f),desc:'M6 = (c−a)(e+f)'},
+    {f:`(${b}−${d_})(${g}+${h})`,v:(b-d_)*(g+h),desc:'M7 = (b−d)(g+h)'},
+  ];
+  Ms.forEach((m,i)=>push({A,B,Ms,phase:'conquer',activeM:i,msg:`${m.desc} = ${m.f} = ${m.v}`}));
+  const C11=Ms[0].v+Ms[3].v-Ms[4].v+Ms[6].v,C12=Ms[2].v+Ms[4].v,C21=Ms[1].v+Ms[3].v,C22=Ms[0].v-Ms[1].v+Ms[2].v+Ms[5].v;
+  push({A,B,Ms,Cr:[[C11,C12],[C21,C22]],phase:'combine',activeM:-1,msg:`Assemble: C11=M1+M4−M5+M7=${C11}, C12=M3+M5=${C12}, C21=M2+M4=${C21}, C22=M1−M2+M3+M6=${C22}.`});
+  push({A,B,Ms,Cr:[[C11,C12],[C21,C22]],phase:'done',activeM:-1,msg:`Done! Strassen saves 1 multiply per level. T(n)=7T(n/2)+O(n²) → O(n^2.807) vs O(n³).`});
+}
+
+// tournament min/max
+function genMinMax(d) {
+  const arr=[...d.arr];
+  push({arr:[...arr],hl:[],minI:-1,maxI:-1,phase:'start',msg:`Find min and max of ${arr.length} elements. Only ⌈3n/2⌉−2 comparisons needed.`});
+  function mm(a,l,r) {
+    if(l===r){push({arr:[...arr],hl:[l],rng:[l,l],minI:-1,maxI:-1,phase:'conquer',msg:`Single element a[${l}]=${a[l]} — trivially both min and max.`});return{min:a[l],max:a[l],mi:l,xi:l};}
+    if(l+1===r){
+      const[lo,hi,li,xi]=a[l]<a[r]?[a[l],a[r],l,r]:[a[r],a[l],r,l];
+      push({arr:[...arr],hl:[l,r],rng:[l,r],minI:-1,maxI:-1,phase:'conquer',msg:`Two elements: ${a[l]} vs ${a[r]} → min=${lo}, max=${hi}.`});
+      return{min:lo,max:hi,mi:li,xi};
+    }
+    const m=~~((l+r)/2);
+    push({arr:[...arr],hl:[],split:m,sR:[l,r],minI:-1,maxI:-1,phase:'divide',msg:`Split [${l}..${r}] at mid=${m} into two halves.`});
+    const L=mm(a,l,m),R=mm(a,m+1,r);
+    const gMin=L.min<R.min?L:R,gMax=L.max>R.max?L:R;
+    push({arr:[...arr],hl:[gMin.mi,gMax.xi],rng:[l,r],minI:gMin.mi,maxI:gMax.xi,phase:'combine',msg:`Compare halves: min=${gMin.min} (idx ${gMin.mi}), max=${gMax.max} (idx ${gMax.xi}).`});
+    return{min:gMin.min,max:gMax.max,mi:gMin.mi,xi:gMax.xi};
+  }
+  const res=mm(arr,0,arr.length-1);
+  push({arr:[...arr],hl:[res.mi,res.xi],minI:res.mi,maxI:res.xi,done:true,phase:'done',msg:`Min = ${res.min} at index ${res.mi}; Max = ${res.max} at index ${res.xi}. Used ≈${Math.ceil(3*arr.length/2)-2} comparisons.`});
+}
+
+// max subarray (CLRS style)
+function genSubarray(d) {
+  const arr=[...d.arr];
+  push({arr:[...arr],bL:-1,bR:-1,cross:[-1,-1],mid:-1,phase:'start',msg:`Find max-sum contiguous subarray. Array: [ ${arr.join(', ')} ].`});
+  function ms(a,l,r){
+    if(l===r){push({arr:[...arr],bL:l,bR:r,cross:[-1,-1],mid:-1,phase:'conquer',msg:`Single element a[${l}]=${a[l]}.`});return{s:a[l],l,r};}
+    const m=~~((l+r)/2);
+    push({arr:[...arr],bL:l,bR:r,cross:[-1,-1],mid:m,phase:'divide',msg:`Split [${l}..${r}] at mid=${m}. Check left [${l}..${m}], right [${m+1}..${r}], and crossing subarrays.`});
+    const L=ms(a,l,m),R=ms(a,m+1,r);
+    let ls=0,mls=-Infinity,li=m;
+    for(let i=m;i>=l;i--){ls+=a[i];if(ls>mls){mls=ls;li=i;}}
+    let rs=0,mrs=-Infinity,ri=m+1;
+    for(let i=m+1;i<=r;i++){rs+=a[i];if(rs>mrs){mrs=rs;ri=i;}}
+    push({arr:[...arr],bL:li,bR:ri,cross:[li,ri],mid:m,phase:'combine',msg:`Cross subarray [${li}..${ri}] sum=${mls+mrs}. Left=${L.s}, Right=${R.s}. Best=${Math.max(L.s,R.s,mls+mrs)}.`});
+    const best=Math.max(L.s,R.s,mls+mrs);
+    return best===L.s?L:best===R.s?R:{s:mls+mrs,l:li,r:ri};
+  }
+  const res=ms(arr,0,arr.length-1);
+  push({arr:[...arr],bL:res.l,bR:res.r,cross:[-1,-1],mid:-1,done:true,phase:'done',msg:`Max subarray = [ ${arr.slice(res.l,res.r+1).join(', ')} ] at [${res.l}..${res.r}], sum = ${res.s}.`});
+}
+
+// closest pair of points
+function genClosest(d) {
+  const pts=[...d.pts].sort((a,b)=>a.x-b.x);
+  push({pts,mid:-1,pA:-1,pB:-1,strip:null,hl:[],phase:'start',msg:`${pts.length} points sorted by X. Closest pair in O(n log n) vs brute O(n²).`});
+  function dist(a,b){return Math.hypot(a.x-b.x,a.y-b.y);}
+  function cp(p,l,r){
+    if(r-l<3){
+      let bd=Infinity,ba=l,bb=l+1;
+      for(let i=l;i<=r;i++)for(let j=i+1;j<=r;j++){const d=dist(p[i],p[j]);if(d<bd){bd=d;ba=i;bb=j;}}
+      push({pts,mid:-1,pA:ba,pB:bb,strip:null,hl:[l,r],phase:'conquer',msg:`Brute-force ${r-l+1} points. Closest: pts ${ba} & ${bb}, dist=${bd.toFixed(4)}.`});
+      return{d:bd,a:ba,b:bb};
+    }
+    const m=~~((l+r)/2),mx=p[m].x;
+    push({pts,mid:mx,pA:-1,pB:-1,strip:null,hl:[l,r],phase:'divide',msg:`Split at x=${mx.toFixed(3)}. Left [${l}..${m}], right [${m+1}..${r}].`});
+    const L=cp(p,l,m),R=cp(p,m+1,r);
+    const delta=Math.min(L.d,R.d),best=L.d<R.d?L:R;
+    push({pts,mid:mx,pA:best.a,pB:best.b,strip:{cx:mx,d:delta},hl:[],phase:'combine',msg:`δ=min(${L.d.toFixed(3)},${R.d.toFixed(3)})=${delta.toFixed(3)}. Check strip ±δ around x=${mx.toFixed(3)}.`});
+    return best;
+  }
+  const res=cp(pts,0,pts.length-1);
+  push({pts,mid:-1,pA:res.a,pB:res.b,strip:null,hl:[],done:true,phase:'done',msg:`Closest pair: points ${res.a} and ${res.b}, distance = ${res.d.toFixed(5)}.`});
+}
+
+// quickhull
+function genConvex(d) {
+  const pts=[...d.pts];
+  push({pts,edges:[],active:[],dA:-1,dB:-1,fp:-1,phase:'start',msg:`QuickHull for ${pts.length} points. Build smallest convex polygon.`});
+  let edges=[];
+  function cross(O,A,B){return(A.x-O.x)*(B.y-O.y)-(A.y-O.y)*(B.x-O.x);}
+  let minI=0,maxI=0;
+  pts.forEach((_,i)=>{if(pts[i].x<pts[minI].x)minI=i;if(pts[i].x>pts[maxI].x)maxI=i;});
+  push({pts,edges:[],active:pts.map((_,i)=>i),dA:minI,dB:maxI,fp:-1,phase:'divide',msg:`Extremes: leftmost=${minI} (x=${pts[minI].x.toFixed(3)}), rightmost=${maxI} (x=${pts[maxI].x.toFixed(3)}). Dividing line found.`});
+  function qh(pSet,a,b){
+    if(!pSet.length){edges=[...edges,[a,b]];push({pts,edges:[...edges],active:[],dA:a,dB:b,fp:-1,phase:'conquer',msg:`No points outside edge (${a}→${b}). Hull edge confirmed.`});return;}
+    let fp=pSet[0],mxd=-1;
+    pSet.forEach(i=>{const d=Math.abs(cross(pts[a],pts[b],pts[i]));if(d>mxd){mxd=d;fp=i;}});
+    push({pts,edges:[...edges],active:pSet,dA:a,dB:b,fp,phase:'divide',msg:`Farthest from (${a}→${b}) is point ${fp}. Triangle ${a}-${fp}-${b} eliminates ${pSet.length-1} interior points.`});
+    const ac=pSet.filter(i=>cross(pts[a],pts[fp],pts[i])>0);
+    const cb=pSet.filter(i=>cross(pts[fp],pts[b],pts[i])>0);
+    qh(ac,a,fp); qh(cb,fp,b);
+  }
+  const above=[],below=[];
+  pts.forEach((_,i)=>{if(i===minI||i===maxI)return;if(cross(pts[minI],pts[maxI],pts[i])>0)above.push(i);else below.push(i);});
+  qh(above,minI,maxI); qh(below,maxI,minI);
+  push({pts,edges:[...edges],active:[],dA:-1,dB:-1,fp:-1,done:true,phase:'done',msg:`Convex Hull: ${edges.length} edges. Average O(n log n), worst O(n²) (degenerate input).`});
+}
+
+// --- rendering ---
+function draw() {
+  ctx.clearRect(0,0,cv.width,cv.height);
+  drawGrid();
+  if (!steps.length) { drawPlaceholder(); return; }
+  const s = steps[cur] || steps[0];
+  if (!s) return;
+  switch(algo) {
+    case 'merge': case 'quick': case 'minmax': drawBars(s); break;
+    case 'subarray': drawSubarrayViz(s); break;
+    case 'matrix': drawMatrixViz(s); break;
+    case 'strassen': drawStrassenViz(s); break;
+    case 'closest': drawPointsViz(s); break;
+    case 'convex': drawHullViz(s); break;
+  }
+}
+
+function drawGrid() {
+  ctx.strokeStyle = 'rgba(200,192,176,0.25)';
+  ctx.lineWidth = 1;
+  const gs = 40;
+  for(let x=0;x<cv.width;x+=gs){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,cv.height);ctx.stroke();}
+  for(let y=0;y<cv.height;y+=gs){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(cv.width,y);ctx.stroke();}
+}
+
+function drawPlaceholder() {
+  const W=cv.width, H=cv.height;
+  ctx.fillStyle='rgba(160,150,132,0.4)';
+  ctx.font='bold 12px Barlow Condensed, sans-serif';
+  ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.letterSpacing='0.13em';
+  const lines=['① PICK A PRESET  OR  TYPE YOUR OWN DATA','② CLICK  "APPLY & VISUALIZE"','③ PRESS  ▶ PLAY  TO  ANIMATE'];
+  const lh=27, sy=H/2 - lh;
+  lines.forEach((t,i)=>ctx.fillText(t, W/2, sy+i*lh));
+  ctx.letterSpacing='0'; ctx.textBaseline='alphabetic';
+}
+
+// bar chart renderer (quick sort, minmax)
+function drawBars(s) {
+  if (algo === 'merge') { drawMergeBars(s); return; }
+
+  const W=cv.width,H=cv.height,arr=s.arr,n=arr.length;
+  const px=48,py=44,avW=W-px*2,avH=H-py*2;
+  const bW=Math.min(avW/n-6,64);
+  const gap=(avW-bW*n)/(n+1);
+  const maxV=Math.max(...arr,1);
+
+  arr.forEach((v,i)=>{
+    const bh=Math.max((v/maxV)*avH*0.85, 4);
+    const x=px+gap+(bW+gap)*i, y=py+avH-bh;
+    let fill='#d4cfc6', stroke='#b8b0a2';
+
+    if(algo==='quick'){
+      if(s.done){fill='#2056a0';stroke='#163c78';}
+      else if(s.pR&&i>=s.pR[0]&&i<=s.pR[1]){fill='#ddd8ce';stroke='#b8b0a2';}
+      if(s.hl&&s.hl.includes(i)){fill='#2a7a4b';stroke='#1e5a36';}
+      if(s.pivotIdx===i){fill='#c47d0e';stroke='#9a620a';}
+    } else if(algo==='minmax'){
+      if(s.rng&&i>=s.rng[0]&&i<=s.rng[1]){fill='#ddd8ce';stroke='#b8b0a2';}
+      if(s.minI===i){fill='#2a7a4b';stroke='#1e5a36';}
+      if(s.maxI===i){fill='#d63b2f';stroke='#a82d24';}
+      if(s.hl&&s.hl.includes(i)&&s.minI!==i&&s.maxI!==i){fill='#c47d0e';stroke='#9a620a';}
+    }
+
+    ctx.fillStyle=fill; ctx.strokeStyle=stroke; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.rect(x,y,bW,bh); ctx.fill(); ctx.stroke();
+
+    const fs=Math.min(bW*0.42,12);
+    ctx.fillStyle=(fill==='#d4cfc6'||fill==='#ddd8ce')?'#6b6b62':'#1a1a18';
+    ctx.font=`600 ${fs}px IBM Plex Mono, monospace`;
+    ctx.textAlign='center'; ctx.textBaseline='bottom';
+    ctx.fillText(v, x+bW/2, y-3); ctx.textBaseline='alphabetic';
+
+    ctx.fillStyle='#b0a898'; ctx.font='9px IBM Plex Mono, monospace'; ctx.textAlign='center';
+    ctx.fillText(i, x+bW/2, py+avH+15);
+
+    if(s.split!=null&&s.sR&&i===s.split){
+      const lx=x+bW+gap/2;
+      ctx.strokeStyle='#d63b2f'; ctx.lineWidth=1.5; ctx.setLineDash([4,3]);
+      ctx.beginPath(); ctx.moveTo(lx,py-6); ctx.lineTo(lx,py+avH+20); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle='#d63b2f'; ctx.font='bold 10px Barlow Condensed, sans-serif';
+      ctx.textAlign='center'; ctx.fillText('MID',lx,py-9);
+    }
+  });
+
+  if(algo==='quick'&&s.pivotIdx!=null&&s.pivotIdx>=0){
+    const i=s.pivotIdx,bh=Math.max((arr[i]/maxV)*avH*0.85,4);
+    const x=px+gap+(bW+gap)*i+bW/2, y=py+avH-bh;
+    ctx.fillStyle='#c47d0e'; ctx.font='bold 10px Barlow Condensed, sans-serif';
+    ctx.textAlign='center'; ctx.fillText('PIVOT ▼',x,y-14);
+  }
+  if(algo==='minmax'){
+    if(s.minI>=0){const i=s.minI,bh=Math.max((arr[i]/maxV)*avH*0.85,4),x=px+gap+(bW+gap)*i+bW/2,y=py+avH-bh;ctx.fillStyle='#2a7a4b';ctx.font='bold 10px Barlow Condensed, sans-serif';ctx.textAlign='center';ctx.fillText('MIN',x,y-14);}
+    if(s.maxI>=0){const i=s.maxI,bh=Math.max((arr[i]/maxV)*avH*0.85,4),x=px+gap+(bW+gap)*i+bW/2,y=py+avH-bh;ctx.fillStyle='#d63b2f';ctx.font='bold 10px Barlow Condensed, sans-serif';ctx.textAlign='center';ctx.fillText('MAX',x,y-14);}
+  }
+}
+
+// merge sort gets its own renderer with the merge lane at the bottom
+function drawMergeBars(s) {
+  const W=cv.width, H=cv.height, arr=s.arr, n=arr.length;
+
+  // Layout: top zone = main array bars, bottom zone = merge lane (when active)
+  const hasMergeView = s.mergeView && !s.mergeView.done;
+  const px=48, topPY=36;
+  const topH = hasMergeView ? H*0.50 : H*0.82;
+  const avW = W - px*2;
+  const bW = Math.min(avW/n - 5, 62);
+  const gap = (avW - bW*n) / (n+1);
+  const maxV = Math.max(...arr, 1);
+
+  // ── TOP: main array ──
+  const barAreaH = topH - topPY - 24;
+
+  arr.forEach((v,i) => {
+    const bh = Math.max((v/maxV)*barAreaH*0.88, 4);
+    const x = px+gap+(bW+gap)*i;
+    const y = topPY + barAreaH - bh;
+
+    let fill='#d4cfc6', stroke='#b8b0a2';
+
+    if (s.done) {
+      fill='#2a7a4b'; stroke='#1e5a36';
+    } else if (s.mergeView) {
+      const mv = s.mergeView;
+      // already-merged region left of current merge
+      if (s.merged && i>=s.merged[0] && i<=s.merged[1]) { fill='#2a7a4b'; stroke='#1e5a36'; }
+      // active merge range
+      else if (s.mR && i>=s.mR[0] && i<=s.mR[1]) {
+        if (i <= mv.m) { fill='#b8d8ee'; stroke='#4a8ab0'; } // left half = blue
+        else           { fill='#c8e8c8'; stroke='#4a8a4a'; } // right half = green
+      }
+      // comparison pointers
+      if (s.hl && s.hl.includes(i)) { fill='#c47d0e'; stroke='#9a620a'; }
+    } else if (s.merged && i>=s.merged[0] && i<=s.merged[1]) {
+      fill='#2a7a4b'; stroke='#1e5a36';
+    } else if (s.mR && i>=s.mR[0] && i<=s.mR[1]) {
+      fill='#e8c87a'; stroke='#c9a24a';
+    } else if (s.sR && s.split!=null && i>=s.sR[0] && i<=s.sR[1]) {
+      fill = i<=s.split ? '#e8b0b8' : '#b0d8b8';
+      stroke = i<=s.split ? '#c47880' : '#508858';
+    }
+    if (s.hl && s.hl.includes(i) && !s.mergeView) { fill='#c47d0e'; stroke='#9a620a'; }
+
+    ctx.fillStyle=fill; ctx.strokeStyle=stroke; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.rect(x, y, bW, bh); ctx.fill(); ctx.stroke();
+
+    // value
+    const fs = Math.min(bW*0.42, 12);
+    ctx.fillStyle = (fill==='#d4cfc6') ? '#6b6b62' : '#1a1a18';
+    ctx.font = `600 ${fs}px IBM Plex Mono, monospace`;
+    ctx.textAlign='center'; ctx.textBaseline='bottom';
+    ctx.fillText(v, x+bW/2, y-3); ctx.textBaseline='alphabetic';
+
+    // index
+    ctx.fillStyle='#b0a898'; ctx.font='9px IBM Plex Mono'; ctx.textAlign='center';
+    ctx.fillText(i, x+bW/2, topPY+barAreaH+14);
+  });
+
+  // split midline
+  if (s.split!=null && s.sR) {
+    const i=s.split, x=px+gap+(bW+gap)*i+bW+gap/2;
+    ctx.strokeStyle='#d63b2f'; ctx.lineWidth=1.5; ctx.setLineDash([4,3]);
+    ctx.beginPath(); ctx.moveTo(x, topPY-4); ctx.lineTo(x, topPY+barAreaH+20); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle='#d63b2f'; ctx.font='bold 10px Barlow Condensed';
+    ctx.textAlign='center'; ctx.fillText('MID', x, topPY-7);
+  }
+
+  // active-range bracket
+  if (s.mR && !s.mergeView) {
+    const xl = px+gap+(bW+gap)*s.mR[0];
+    const xr = px+gap+(bW+gap)*s.mR[1]+bW;
+    ctx.strokeStyle='#c47d0e'; ctx.lineWidth=1.5;
+    ctx.beginPath(); ctx.moveTo(xl,topPY-12); ctx.lineTo(xl,topPY-6); ctx.lineTo(xr,topPY-6); ctx.lineTo(xr,topPY-12); ctx.stroke();
+    ctx.fillStyle='#c47d0e'; ctx.font='bold 9px Barlow Condensed'; ctx.textAlign='center';
+    ctx.fillText(`active [${s.mR[0]}..${s.mR[1]}]`, (xl+xr)/2, topPY-14);
+  }
+
+  // ── BOTTOM: merge lane ──
+  if (!s.mergeView) return;
+  const mv = s.mergeView;
+  const laneY = topH + 12;
+  const laneH = H - laneY - 20;
+  const laneAvH = laneH * 0.72;
+
+  // Lane background
+  ctx.fillStyle = '#ede8dc';
+  ctx.strokeStyle = '#c8c0b0';
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.rect(px-8, laneY-4, avW+16, laneH+8); ctx.fill(); ctx.stroke();
+
+  // Header
+  ctx.fillStyle = '#3d3d38'; ctx.font = 'bold 10px Barlow Condensed'; ctx.textAlign='left';
+  ctx.fillText('MERGE LANE', px-4, laneY+10);
+
+  // Row labels
+  const rowY_L  = laneY + 28;
+  const rowY_R  = laneY + 28 + laneAvH*0.4 + 14;
+  const rowY_out= laneY + 28 + laneAvH*0.85 + 22;
+
+  const laneN = Math.max(mv.L.length + mv.R.length, 1);
+  const cellW = Math.min((avW - 40) / laneN - 4, 54);
+  const cellGap = (avW - 40 - cellW*laneN) / (laneN+1);
+  const maxMV = Math.max(...mv.L, ...mv.R, 1);
+
+  // draw a cell for merge lane
+  function mCell(val, cx, cy, color, dim, pointer) {
+    const ch = Math.max((val/maxMV)*laneAvH*0.32, 4);
+    const bx = cx, by = cy - ch;
+    ctx.fillStyle = dim ? '#e4dfd3' : color;
+    ctx.strokeStyle = dim ? '#c8c0b0' : color;
+    ctx.lineWidth = pointer ? 2 : 1;
+    ctx.beginPath(); ctx.rect(bx, by, cellW, ch); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = dim ? '#b0a898' : '#1a1a18';
+    ctx.font = `${pointer?'bold ':''} ${Math.min(cellW*0.4,12)}px IBM Plex Mono`;
+    ctx.textAlign='center'; ctx.textBaseline='bottom';
+    ctx.fillText(val, bx+cellW/2, by-3); ctx.textBaseline='alphabetic';
+    // pointer triangle
+    if (pointer) {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(bx+cellW/2-5, by-14);
+      ctx.lineTo(bx+cellW/2+5, by-14);
+      ctx.lineTo(bx+cellW/2,   by-6);
+      ctx.closePath(); ctx.fill();
+    }
+  }
+
+  // Labels
+  ctx.fillStyle='#4a8ab0'; ctx.font='bold 9px Barlow Condensed'; ctx.textAlign='right';
+  ctx.fillText('LEFT', px-12, rowY_L);
+  ctx.fillStyle='#4a8a4a'; ctx.textAlign='right';
+  ctx.fillText('RIGHT', px-12, rowY_R);
+  ctx.fillStyle='#6b6b62'; ctx.textAlign='right';
+  ctx.fillText('OUT', px-12, rowY_out);
+
+  // Left array cells
+  mv.L.forEach((val,i) => {
+    const cx = px + 20 + cellGap + i*(cellW+cellGap);
+    const isPtr = i === mv.cmpL && mv.winner !== undefined;
+    const isDim = i < (mv.i||0);
+    mCell(val, cx, rowY_L, '#4a8ab0', isDim, isPtr);
+  });
+
+  // Right array cells
+  mv.R.forEach((val,i) => {
+    const cx = px + 20 + cellGap + i*(cellW+cellGap);
+    const isPtr = i === mv.cmpR && mv.winner !== undefined;
+    const isDim = i < (mv.j||0);
+    mCell(val, cx, rowY_R, '#4a8a4a', isDim, isPtr);
+  });
+
+  // Output so far
+  const placed = mv.placed || [];
+  placed.forEach((val,i) => {
+    const cx = px + 20 + cellGap + i*(cellW+cellGap);
+    const ch = Math.max((val/maxMV)*laneAvH*0.32, 4);
+    ctx.fillStyle='#2a7a4b'; ctx.strokeStyle='#1e5a36'; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.rect(cx, rowY_out-ch, cellW, ch); ctx.fill(); ctx.stroke();
+    ctx.fillStyle='#1a1a18'; ctx.font=`bold ${Math.min(cellW*0.4,12)}px IBM Plex Mono`;
+    ctx.textAlign='center'; ctx.textBaseline='bottom';
+    ctx.fillText(val, cx+cellW/2, rowY_out-ch-3); ctx.textBaseline='alphabetic';
+  });
+
+  // Winner arrow from pointer down to output slot
+  if (mv.winner !== undefined) {
+    const winIdx = placed.length;
+    const srcRow = mv.winner==='L' ? rowY_L : rowY_R;
+    const srcIdx = mv.winner==='L' ? (mv.cmpL||0) : (mv.cmpR||0);
+    const srcX = px+20+cellGap+srcIdx*(cellW+cellGap)+cellW/2;
+    const dstX = px+20+cellGap+winIdx*(cellW+cellGap)+cellW/2;
+    ctx.strokeStyle='#c47d0e'; ctx.lineWidth=1.5; ctx.setLineDash([3,3]);
+    ctx.beginPath(); ctx.moveTo(srcX, srcRow-4); ctx.lineTo(dstX, rowY_out+4); ctx.stroke();
+    ctx.setLineDash([]);
+  }
+}
+
+// subarray viz - bars above/below zero line
+function drawSubarrayViz(s) {
+  const W=cv.width,H=cv.height,arr=s.arr,n=arr.length;
+  const px=50,midY=H*0.55,avW=W-px*2;
+  const bW=Math.min(avW/n-5,52),gap=(avW-bW*n)/(n+1);
+  const maxAbs=Math.max(...arr.map(Math.abs),1);
+  const scale=Math.min((H*0.34)/maxAbs,14);
+
+  // zero axis
+  ctx.strokeStyle='#b0a898';ctx.lineWidth=1.5;
+  ctx.beginPath();ctx.moveTo(px,midY);ctx.lineTo(W-px,midY);ctx.stroke();
+  ctx.fillStyle='#b0a898';ctx.font='10px IBM Plex Mono';ctx.textAlign='right';ctx.fillText('0',px-6,midY+4);
+
+  arr.forEach((v,i)=>{
+    const bh=Math.abs(v)*scale,x=px+gap+(bW+gap)*i,y=v>=0?midY-bh:midY;
+    const inB=s.bL>=0&&i>=s.bL&&i<=s.bR;
+    const inC=s.cross&&s.cross[0]>=0&&i>=s.cross[0]&&i<=s.cross[1];
+    let fill='#d4cfc6',stroke='#b8b0a2';
+    if(inC){fill='#e8a0a8';stroke='#d63b2f';}
+    if(inB){fill='#c47d0e';stroke='#9a620a';}
+    ctx.fillStyle=fill;ctx.strokeStyle=stroke;ctx.lineWidth=1;
+    ctx.beginPath();ctx.rect(x,y,bW,Math.max(bh,3));ctx.fill();ctx.stroke();
+    ctx.fillStyle=inB?'#1a1a18':'#6b6b62';
+    ctx.font=`600 ${Math.min(bW*0.4,11)}px IBM Plex Mono`;ctx.textAlign='center';ctx.textBaseline='bottom';
+    ctx.fillText(v,x+bW/2,v>=0?y-3:y+bh+12);ctx.textBaseline='alphabetic';
+    ctx.fillStyle='#b0a898';ctx.font='9px IBM Plex Mono';
+    ctx.fillText(i,x+bW/2,midY+18);
+  });
+
+  if(s.mid>=0){
+    const x=px+gap+(bW+gap)*s.mid+bW/2;
+    ctx.strokeStyle='#2056a0';ctx.lineWidth=1.5;ctx.setLineDash([4,3]);
+    ctx.beginPath();ctx.moveTo(x,px*0.5);ctx.lineTo(x,midY+22);ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle='#2056a0';ctx.font='bold 10px Barlow Condensed';ctx.textAlign='center';
+    ctx.fillText('MID',x,px*0.4);
+  }
+  if(s.bL>=0){
+    const xl=px+gap+(bW+gap)*s.bL,xr=px+gap+(bW+gap)*s.bR+bW;
+    ctx.strokeStyle='#c47d0e';ctx.lineWidth=2;
+    ctx.beginPath();ctx.moveTo(xl,H-28);ctx.lineTo(xr,H-28);ctx.stroke();
+    const sum=arr.slice(s.bL,s.bR+1).reduce((a,b)=>a+b,0);
+    ctx.fillStyle='#c47d0e';ctx.font='bold 11px Barlow Condensed';ctx.textAlign='center';
+    ctx.fillText(`MAX SUM = ${sum}`,(xl+xr)/2,H-12);
+  }
+}
+
+// matrix grid renderer
+function drawMatrixViz(s) {
+  const W=cv.width,H=cv.height,{A,B,C:Cm}=s,n=A.length;
+  const cs=Math.min(W/(n*3+4)*0.9,H/(n+3)*0.85,64);
+  const mW=n*cs,mH=n*cs,tot=mW*3+cs*2.5;
+  const sx=(W-tot)/2,sy=(H-mH)/2;
+
+  function drawMat(m,ox,oy,lbl,hlR,hlC,hlCol,doneC) {
+    ctx.fillStyle='#6b6b62';ctx.font='bold 12px Barlow Condensed';ctx.textAlign='center';
+    ctx.fillText(lbl,ox+mW/2,oy-12);
+    for(let r=0;r<n;r++) for(let c=0;c<n;c++) {
+      const x=ox+c*cs,y=oy+r*cs,isH=hlR===r&&hlC===c;
+      let fill='#ede8dc',stroke='#c8c0b0';
+      if(isH){fill=hlCol;stroke=hlCol;}
+      ctx.fillStyle=fill;ctx.strokeStyle=stroke;ctx.lineWidth=isH?2:1;
+      ctx.beginPath();ctx.rect(x+1,y+1,cs-2,cs-2);ctx.fill();ctx.stroke();
+      ctx.fillStyle=isH?'#fff':'#1a1a18';
+      ctx.font=`${isH?'bold ':''}${Math.min(cs*0.36,15)}px IBM Plex Mono`;
+      ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.fillText(m[r][c]??'?',x+cs/2,y+cs/2);ctx.textBaseline='alphabetic';
+    }
+    if(s.showQ&&n>2){
+      const mx=ox+~~(n/2)*cs,my=oy+~~(n/2)*cs;
+      ctx.strokeStyle='#d63b2f';ctx.lineWidth=1.5;ctx.setLineDash([3,3]);
+      ctx.beginPath();ctx.moveTo(mx,oy);ctx.lineTo(mx,oy+mH);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(ox,my);ctx.lineTo(ox+mW,my);ctx.stroke();ctx.setLineDash([]);
+    }
+  }
+
+  const [rA,cA]=s.hlA||[null,null],[rB,cB]=s.hlB||[null,null],[rC,cC]=s.hlC||[null,null];
+  drawMat(A,sx,sy,'A',rA,cA,'#d63b2f');
+  ctx.fillStyle='#6b6b62';ctx.font='bold 24px Barlow Condensed';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillText('×',sx+mW+cs*0.55,sy+mH/2);
+  drawMat(B,sx+mW+cs,sy,'B',rB,cB,'#2a7a4b');
+  ctx.fillText('=',sx+mW*2+cs*1.5,sy+mH/2);
+  drawMat(Cm,sx+mW*2+cs*2,sy,'C',rC,cC,'#c47d0e');
+  ctx.textBaseline='alphabetic';
+}
+
+// strassen viz with M1-M7 boxes
+function drawStrassenViz(s) {
+  const W=cv.width,H=cv.height,{A,B}=s;
+  // Which A/B cells each M uses: [aRow,aCol] pairs for A, [bRow,bCol] for B
+  // M1=(a+d)(e+h): A[0][0],A[1][1] × B[0][0],B[1][1]
+  // M2=(c+d)e:     A[1][0],A[1][1] × B[0][0]
+  // M3=a(f-h):     A[0][0]         × B[0][1],B[1][1]
+  // M4=d(g-e):     A[1][1]         × B[1][0],B[0][0]
+  // M5=(a+b)h:     A[0][0],A[0][1] × B[1][1]
+  // M6=(c-a)(e+f): A[1][0],A[0][0] × B[0][0],B[0][1]
+  // M7=(b-d)(g+h): A[0][1],A[1][1] × B[1][0],B[1][1]
+  const mCells = [
+    {aHL:[[0,0],[1,1]], bHL:[[0,0],[1,1]]},
+    {aHL:[[1,0],[1,1]], bHL:[[0,0]]},
+    {aHL:[[0,0]],       bHL:[[0,1],[1,1]]},
+    {aHL:[[1,1]],       bHL:[[1,0],[0,0]]},
+    {aHL:[[0,0],[0,1]], bHL:[[1,1]]},
+    {aHL:[[1,0],[0,0]], bHL:[[0,0],[0,1]]},
+    {aHL:[[0,1],[1,1]], bHL:[[1,0],[1,1]]},
+  ];
+  const am = s.activeM >= 0 ? s.activeM : -1;
+  const hlA = am >= 0 ? mCells[am].aHL : [];
+  const hlB = am >= 0 ? mCells[am].bHL : [];
+
+  const cs = Math.min(W*0.09, H*0.12, 68);
+  const mW = 2*cs;
+
+  // Draw a 2×2 matrix with per-cell highlights
+  function drawMat2(m, ox, oy, lbl, hlCells, hlColor, labelColor) {
+    ctx.fillStyle = labelColor;
+    ctx.font = 'bold 13px Barlow Condensed';
+    ctx.textAlign = 'center';
+    ctx.fillText(lbl, ox+mW/2, oy-12);
+    for (let r=0; r<2; r++) for (let c=0; c<2; c++) {
+      const x=ox+c*cs, y=oy+r*cs;
+      const isH = hlCells.some(([hr,hc])=>hr===r&&hc===c);
+      let fill = '#ede8dc', stroke = '#c8c0b0';
+      if (isH) { fill = hlColor; stroke = hlColor; }
+      ctx.fillStyle=fill; ctx.strokeStyle=stroke; ctx.lineWidth=isH?2.5:1;
+      ctx.beginPath(); ctx.rect(x+1,y+1,cs-2,cs-2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = isH ? '#fff' : '#1a1a18';
+      ctx.font = `${isH?'bold ':''}${Math.min(cs*0.38,17)}px IBM Plex Mono`;
+      ctx.textAlign='center'; ctx.textBaseline='middle';
+      ctx.fillText(m[r][c], x+cs/2, y+cs/2);
+      ctx.textBaseline='alphabetic';
+    }
+  }
+
+  // Layout: matrices centred across top third
+  const totalW = mW*3 + cs*2.5;
+  const ox = (W - totalW)/2;
+  const oy = H*0.06;
+
+  drawMat2(A, ox, oy, 'A', hlA, '#d63b2f', '#d63b2f');
+  ctx.fillStyle='#6b6b62'; ctx.font='bold 26px Barlow Condensed';
+  ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillText('×', ox+mW+cs*0.55, oy+mW/2);
+  drawMat2(B, ox+mW+cs, oy, 'B', hlB, '#2a7a4b', '#2a7a4b');
+  if (s.Cr) {
+    ctx.fillText('=', ox+mW*2+cs*1.5, oy+mW/2);
+    drawMat2(s.Cr, ox+mW*2+cs*2, oy, 'C', [], '', '#c47d0e');
+  }
+  ctx.textBaseline='alphabetic';
+
+  if (!s.Ms) return;
+
+  // 7 M-boxes below — arranged in a single row if space allows, else 4+3
+  const bsy = oy + mW + 44;
+  const maxBoxW = Math.min((W-40)/7 - 8, 148);
+  const boxH = 52;
+  const totalBW = 7*(maxBoxW+8) - 8;
+  const bsx = (W - totalBW)/2;
+
+  ctx.fillStyle='#6b6b62'; ctx.font='bold 9px Barlow Condensed';
+  ctx.textAlign='left'; ctx.letterSpacing='0.1em';
+  ctx.fillText('7 MULTIPLICATIONS', bsx, bsy-12);
+  ctx.letterSpacing='0';
+
+  s.Ms.forEach((m,i) => {
+    const x = bsx + i*(maxBoxW+8);
+    const y = bsy;
+    const isAct = s.activeM === i;
+    // Box
+    ctx.fillStyle = isAct ? '#1a1a18' : '#ede8dc';
+    ctx.strokeStyle = isAct ? '#1a1a18' : '#c8c0b0';
+    ctx.lineWidth = isAct ? 2 : 1;
+    ctx.beginPath(); ctx.rect(x,y,maxBoxW,boxH); ctx.fill(); ctx.stroke();
+    // Label M#
+    ctx.fillStyle = isAct ? '#d63b2f' : '#6b6b62';
+    ctx.font = 'bold 11px IBM Plex Mono'; ctx.textAlign='left';
+    ctx.fillText(`M${i+1}`, x+6, y+15);
+    // Value
+    ctx.fillStyle = isAct ? '#f5f0e8' : '#1a1a18';
+    ctx.font = `bold ${Math.min(maxBoxW*0.14,14)}px IBM Plex Mono`;
+    ctx.fillText(`= ${m.v}`, x+6, y+32);
+    // Formula hint
+    ctx.fillStyle = isAct ? '#aaa' : '#b0a898';
+    ctx.font = '9px IBM Plex Mono'; ctx.textAlign='right';
+    ctx.fillText(m.f, x+maxBoxW-5, y+46);
+    // Highlight A/B cell swatches on active box
+    if (isAct) {
+      const sw = 5, gap = 3;
+      let sx2 = x+6, sy2 = y+boxH-10;
+      mCells[i].aHL.forEach(() => { ctx.fillStyle='#d63b2f'; ctx.fillRect(sx2,sy2,sw,sw); sx2+=sw+gap; });
+      mCells[i].bHL.forEach(() => { ctx.fillStyle='#2a7a4b'; ctx.fillRect(sx2,sy2,sw,sw); sx2+=sw+gap; });
+    }
+  });
+}
+
+// closest pair - scatter plot
+function drawPointsViz(s) {
+  const W=cv.width,H=cv.height,pts=s.pts;
+  if(s.strip){
+    const sx=s.strip.cx*W,sw=s.strip.d*W;
+    ctx.fillStyle='rgba(214,59,47,0.07)';ctx.fillRect(sx-sw,0,sw*2,H);
+    ctx.strokeStyle='#d63b2f';ctx.lineWidth=1.5;ctx.setLineDash([5,4]);
+    ctx.beginPath();ctx.moveTo(sx,0);ctx.lineTo(sx,H);ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle='#d63b2f';ctx.font='bold 10px Barlow Condensed';ctx.textAlign='center';
+    ctx.fillText(`STRIP  δ=${s.strip.d.toFixed(3)}`,sx,16);
+  } else if(s.mid>0){
+    ctx.strokeStyle='rgba(214,59,47,0.4)';ctx.lineWidth=1;ctx.setLineDash([4,4]);
+    ctx.beginPath();ctx.moveTo(s.mid*W,0);ctx.lineTo(s.mid*W,H);ctx.stroke();ctx.setLineDash([]);
+  }
+  pts.forEach((p,i)=>{
+    const px=p.x*W,py=p.y*H,isA=s.pA===i,isB=s.pB===i;
+    const inHL=s.hl&&s.hl.length===2&&i>=s.hl[0]&&i<=s.hl[1];
+    const r=isA||isB?7:inHL?5:4;
+    const col=isA||isB?'#2a7a4b':inHL?'#c47d0e':'#2056a0';
+    ctx.fillStyle=col;ctx.beginPath();ctx.arc(px,py,r,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle='#f5f0e8';ctx.lineWidth=1;ctx.stroke();
+    ctx.fillStyle='#6b6b62';ctx.font='9px IBM Plex Mono';ctx.textAlign='center';
+    ctx.fillText(i,px,py-10);
+  });
+  if(s.pA>=0&&s.pB>=0){
+    const a=pts[s.pA],b=pts[s.pB];
+    ctx.strokeStyle='#2a7a4b';ctx.lineWidth=2;
+    ctx.beginPath();ctx.moveTo(a.x*W,a.y*H);ctx.lineTo(b.x*W,b.y*H);ctx.stroke();
+    const d=Math.hypot(a.x-b.x,a.y-b.y);
+    ctx.fillStyle='#2a7a4b';ctx.font='bold 11px Barlow Condensed';ctx.textAlign='center';
+    ctx.fillText(`d = ${d.toFixed(4)}`,(a.x+b.x)/2*W,(a.y+b.y)/2*H-14);
+  }
+}
+
+// convex hull drawing
+function drawHullViz(s) {
+  const W=cv.width,H=cv.height,pts=s.pts;
+  (s.edges||[]).forEach(([ai,bi])=>{
+    ctx.strokeStyle='#2a7a4b';ctx.lineWidth=2.5;
+    ctx.beginPath();ctx.moveTo(pts[ai].x*W,pts[ai].y*H);ctx.lineTo(pts[bi].x*W,pts[bi].y*H);ctx.stroke();
+  });
+  if(s.dA>=0&&s.dB>=0){
+    const a=pts[s.dA],b=pts[s.dB];
+    ctx.strokeStyle='rgba(214,59,47,0.7)';ctx.lineWidth=1.5;ctx.setLineDash([5,4]);
+    ctx.beginPath();ctx.moveTo(a.x*W,a.y*H);ctx.lineTo(b.x*W,b.y*H);ctx.stroke();ctx.setLineDash([]);
+    if(s.fp>=0){
+      const fp=pts[s.fp];
+      ctx.strokeStyle='rgba(196,125,14,0.5)';ctx.lineWidth=1;ctx.setLineDash([3,3]);
+      ctx.beginPath();ctx.moveTo(a.x*W,a.y*H);ctx.lineTo(fp.x*W,fp.y*H);ctx.lineTo(b.x*W,b.y*H);ctx.stroke();ctx.setLineDash([]);
+    }
+  }
+  pts.forEach((p,i)=>{
+    const px=p.x*W,py=p.y*H,isA=s.dA===i,isB=s.dB===i,isFP=s.fp===i;
+    const isAct=s.active&&s.active.includes(i);
+    let col='#2056a0',r=4;
+    if(isAct){col='#6b6b62';r=5;}
+    if(isA||isB){col='#d63b2f';r=7;}
+    if(isFP){col='#c47d0e';r=9;}
+    ctx.fillStyle=col;ctx.beginPath();ctx.arc(px,py,r,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle='#f5f0e8';ctx.lineWidth=1;ctx.stroke();
+    ctx.fillStyle='#6b6b62';ctx.font='9px IBM Plex Mono';ctx.textAlign='center';ctx.fillText(i,px,py-11);
+    if(isFP){ctx.fillStyle='#c47d0e';ctx.font='bold 9px Barlow Condensed';ctx.fillText('FARTHEST',px,py-23);}
+  });
+}
+
+// UI helpers
+function updateStepUI() {
+  const total = Math.max(steps.length-1,0);
+  document.getElementById('sCtr').textContent = steps.length ? `${cur} / ${total}` : '— / —';
+  const s = steps[cur];
+  if (!s) { document.getElementById('stepText').textContent = 'Load data and press Visualize, then Play.'; document.getElementById('phaseTag').textContent='READY'; document.getElementById('phaseTag').className='step-phase-tag tag-start'; return; }
+  document.getElementById('stepText').textContent = s.msg || '';
+  const phaseMap = {start:'tag-start',divide:'tag-divide',conquer:'tag-conquer',combine:'tag-combine',done:'tag-done'};
+  const phaseLabel = {start:'READY',divide:'DIVIDE',conquer:'CONQUER',combine:'COMBINE',done:'DONE'};
+  document.getElementById('phaseTag').className = `step-phase-tag ${phaseMap[s.phase]||'tag-start'}`;
+  document.getElementById('phaseTag').textContent = phaseLabel[s.phase]||s.phase.toUpperCase();
+}
+
+function setLegend(items) {
+  document.getElementById('canvasLegend').innerHTML = items.map(([col,lbl])=>
+    `<div class="cl-item"><div class="cl-swatch" style="background:${col}"></div>${lbl}</div>`
+  ).join('');
+}
+
+// playback controls
+function getDelay() { return [900,550,320,180,70][parseInt(document.getElementById('spd').value)-1]; }
+
+function playPause() {
+  if(!steps.length){showToast('Pick a preset or enter data first');return;}
+  playing=!playing;
+  document.getElementById('playBtn').innerHTML=playing?'&#9646;&#9646; Pause':'&#9654; Play';
+  if(playing)tick(); else clearTimeout(tmr);
+}
+
+function tick(){
+  if(!playing)return;
+  if(cur<steps.length-1){cur++;updateStepUI();draw();tmr=setTimeout(tick,getDelay());}
+  else{playing=false;document.getElementById('playBtn').innerHTML='&#9654; Play';}
+}
+
+function stepFwd(){
+  if(!steps.length){showToast('Pick a preset or enter data first');return;}
+  clearTimeout(tmr);playing=false;document.getElementById('playBtn').innerHTML='&#9654; Play';
+  if(cur<steps.length-1){cur++;updateStepUI();draw();}
+}
+function stepBack(){
+  if(!steps.length)return;
+  clearTimeout(tmr);playing=false;document.getElementById('playBtn').innerHTML='&#9654; Play';
+  if(cur>0){cur--;updateStepUI();draw();}
+}
+function resetViz(){
+  clearTimeout(tmr);playing=false;cur=0;
+  document.getElementById('playBtn').innerHTML='&#9654; Play';
+  updateStepUI();draw();
+}
+function stopPlay(){clearTimeout(tmr);playing=false;document.getElementById('playBtn').innerHTML='&#9654; Play';}
+
+// toast
+let toastTimer=null;
+function showToast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg;t.classList.add('show');
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),2200);
+}
+</script>
+</body>
+</html>
